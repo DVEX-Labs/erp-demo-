@@ -52,12 +52,32 @@ export interface Customer {
   phone: string;
 }
 
+export interface StaffMember {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  desk: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface AdminAccount {
+  name: string;
+  email: string;
+  password: string;
+}
+
 export interface ErpState {
   roleView: RoleView;
   activeCustomerId: string;
+  activeStaffName?: string;
   companyName: string;
+  adminAccount: AdminAccount;
   stock: StockItem[];
   orders: CustomerOrder[];
   purchases: PurchaseOrder[];
   customers: Customer[];
+  staffMembers: StaffMember[];
 }

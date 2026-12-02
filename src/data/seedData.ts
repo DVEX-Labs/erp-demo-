@@ -1,9 +1,23 @@
 import { ErpState } from '../types/erp';
 
+function daysAgoIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export const SEED_DATA: ErpState = {
   roleView: 'admin',
   activeCustomerId: 'cust-1',
   companyName: 'Wood Berry Designs ERP',
+  adminAccount: {
+    name: 'Aarav Mehta',
+    email: 'admin@woodberrydesigns.in',
+    password: 'woodberry@2026',
+  },
   customers: [
     {
       id: 'cust-1',
@@ -143,7 +157,7 @@ export const SEED_DATA: ErpState = {
       unitPrice: 34000,
       status: 'Ready to Ship',
       source: 'Customer Portal',
-      createdAt: '2026-11-26',
+      createdAt: daysAgoIso(1),
     },
     {
       id: 'ord-2',
@@ -155,7 +169,7 @@ export const SEED_DATA: ErpState = {
       unitPrice: 28500,
       status: 'Pending',
       source: 'Admin',
-      createdAt: '2026-11-28',
+      createdAt: daysAgoIso(0),
     },
     {
       id: 'ord-3',
@@ -167,7 +181,7 @@ export const SEED_DATA: ErpState = {
       unitPrice: 15900,
       status: 'Confirmed',
       source: 'Admin',
-      createdAt: '2026-11-27',
+      createdAt: daysAgoIso(3),
     },
     {
       id: 'ord-4',
@@ -179,7 +193,31 @@ export const SEED_DATA: ErpState = {
       unitPrice: 12400,
       status: 'Shipped',
       source: 'Admin',
-      createdAt: '2026-11-22',
+      createdAt: daysAgoIso(10),
+    },
+    {
+      id: 'ord-5',
+      orderNo: 'ORD-504',
+      customerId: 'cust-1',
+      productId: 'fg-3',
+      qty: 3,
+      deductedQty: 3,
+      unitPrice: 15900,
+      status: 'Confirmed',
+      source: 'Admin',
+      createdAt: daysAgoIso(0),
+    },
+    {
+      id: 'ord-6',
+      orderNo: 'ORD-505',
+      customerId: 'cust-3',
+      productId: 'fg-5',
+      qty: 2,
+      deductedQty: 2,
+      unitPrice: 12400,
+      status: 'Ready to Ship',
+      source: 'Customer Portal',
+      createdAt: daysAgoIso(0),
     },
   ],
   purchases: [
@@ -191,7 +229,7 @@ export const SEED_DATA: ErpState = {
       unitCost: 920,
       note: 'Deccan Timber · Bill #104',
       status: 'Received',
-      createdAt: '2026-11-28',
+      createdAt: daysAgoIso(0),
     },
     {
       id: 'po-2',
@@ -201,7 +239,7 @@ export const SEED_DATA: ErpState = {
       unitCost: 1100,
       note: 'Surat Foam Co. · Bill #88',
       status: 'Received',
-      createdAt: '2026-11-29',
+      createdAt: daysAgoIso(1),
     },
     {
       id: 'po-3',
@@ -211,7 +249,29 @@ export const SEED_DATA: ErpState = {
       unitCost: 550,
       note: 'Bharat Hardware · Cash',
       status: 'Received',
-      createdAt: '2026-11-20',
+      createdAt: daysAgoIso(8),
+    },
+  ],
+  staffMembers: [
+    {
+      id: 'stf-1',
+      name: 'Priya Nair',
+      email: 'staff@woodberrydesigns.in',
+      phone: '+91 98450 22190',
+      password: 'woodberry@2026',
+      desk: 'Order Desk',
+      active: true,
+      createdAt: daysAgoIso(14),
+    },
+    {
+      id: 'stf-2',
+      name: 'Karthik Rao',
+      email: 'karthik@woodberrydesigns.in',
+      phone: '+91 98801 77432',
+      password: 'woodberry@2026',
+      desk: 'Dispatch',
+      active: true,
+      createdAt: daysAgoIso(7),
     },
   ],
 };

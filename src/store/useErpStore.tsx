@@ -7,12 +7,13 @@ import {
   OrderStatus,
   PurchaseOrder,
   RoleView,
+  StaffMember,
   StockItem,
   StockType,
 } from '../types/erp';
 import { todayISO } from '../utils/format';
 
-const STORAGE_KEY = 'woodberry_designs_erp_v8';
+const STORAGE_KEY = 'woodberry_designs_erp_v9';
 
 export interface ToastMessage {
   id: string;
@@ -34,6 +35,12 @@ function loadInitialState(): ErpState {
     }
     if (parsed.roleView !== 'admin' && parsed.roleView !== 'staff') {
       parsed.roleView = 'admin';
+    }
+    if (!Array.isArray(parsed.staffMembers)) {
+      parsed.staffMembers = JSON.parse(JSON.stringify(SEED_DATA.staffMembers)) as StaffMember[];
+    }
+    if (!parsed.adminAccount || !parsed.adminAccount.email) {
+      parsed.adminAccount = { ...SEED_DATA.adminAccount };
     }
     return parsed;
   } catch {
@@ -69,6 +76,10 @@ interface ErpContextValue {
     unit?: string;
   }) => void;
   changeStockQty: (itemId: string, delta: number) => void;
+  updateStockItem: (
+    itemId: string,
+    updates: { name: string; unit: string; price: number; minQty: number }
+  ) => void;
   deleteStockItem: (itemId: string) => void;
   createOrder: (input: {
     customerId: string;
@@ -88,7 +99,8 @@ interface ErpContextValue {
   setOrderStatus: (orderId: string, nextStatus: OrderStatus) => void;
   deleteOrder: (orderId: string) => void;
   createPurchase: (input: {
-    materialId: string;
+    materialId?: string;
+    newItem?: { name: string; type: StockType; unit?: string };
     qty: number;
     unitCost?: number;
     note?: string;
@@ -98,7 +110,36 @@ interface ErpContextValue {
   receivePurchase: (poId: string) => void;
   deletePurchase: (poId: string) => void;
   addCustomer: (input: { name: string; city: string; phone: string }) => void;
+  updateCustomer: (
+    customerId: string,
+    updates: { name: string; city: string; phone: string }
+  ) => void;
   deleteCustomer: (customerId: string) => void;
+  setActiveStaffName: (name?: string) => void;
+  addStaffMember: (input: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    desk: string;
+  }) => void;
+  updateStaffMember: (
+    staffId: string,
+    updates: {
+      name: string;
+      email: string;
+      phone: string;
+      password: string;
+      desk: string;
+    }
+  ) => void;
+  toggleStaffActive: (staffId: string) => void;
+  deleteStaffMember: (staffId: string) => void;
+  updateAdminAccount: (updates: {
+    name: string;
+    email: string;
+    password: string;
+  }) => void;
 }
 
 const ErpContext = createContext<ErpContextValue | null>(null);
@@ -184,6 +225,27 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         s.id === itemId ? { ...s, qty: Math.max(0, s.qty + delta) } : s
       ),
     }));
+  };
+
+  const updateStockItem = (
+    itemId: string,
+    updates: { name: string; unit: string; price: number; minQty: number }
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      stock: prev.stock.map((s) =>
+        s.id === itemId
+          ? {
+              ...s,
+              name: updates.name.trim() || s.name,
+              unit: updates.unit.trim() || s.unit,
+              price: Math.max(0, Number(updates.price) || 0),
+              minQty: Math.max(0, Number(updates.minQty) || 0),
+            }
+          : s
+      ),
+    }));
+    notify(`Updated "${updates.name.trim() || 'item'}".`, 'success');
   };
 
   const deleteStockItem = (itemId: string) => {
@@ -478,47 +540,75 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const createPurchase = (input: {
-    materialId: string;
+    materialId?: string;
+    newItem?: { name: string; type: StockType; unit?: string };
     qty: number;
     unitCost?: number;
     note?: string;
     receiveImmediately?: boolean;
   }) => {
-    const mat = state.stock.find((s) => s.id === input.materialId);
-    if (!mat) return;
+    const addedQty = Math.max(1, Number(input.qty) || 1);
+    const immediate = input.receiveImmediately ?? true;
+    let targetMat = input.materialId
+      ? state.stock.find((s) => s.id === input.materialId)
+      : undefined;
+    let createdStockItem: StockItem | null = null;
+
+    if (!targetMat && input.newItem && input.newItem.name.trim()) {
+      const itemType = input.newItem.type;
+      const prefix = itemType === 'raw' ? 'RM' : 'FG';
+      const existingCodes = state.stock
+        .filter((s) => s.type === itemType)
+        .map((s) => s.code);
+      const code = nextCode(existingCodes, prefix, itemType === 'raw' ? 101 : 201);
+      createdStockItem = {
+        id: `stk-${Date.now()}`,
+        code,
+        name: input.newItem.name.trim(),
+        type: itemType,
+        unit: input.newItem.unit?.trim() || (itemType === 'raw' ? 'pcs' : 'units'),
+        qty: immediate ? addedQty : 0,
+        minQty: itemType === 'raw' ? 20 : 4,
+        price: Math.max(0, Number(input.unitCost) || 0),
+      };
+      targetMat = createdStockItem;
+    }
+
+    if (!targetMat) return;
+
     const poNo = nextCode(
       state.purchases.map((p) => p.poNo),
       'PUR',
       200
     );
-    const addedQty = Math.max(1, Number(input.qty) || 1);
-    const immediate = input.receiveImmediately ?? true;
     const newPo: PurchaseOrder = {
       id: `po-${Date.now()}`,
       poNo,
-      materialId: input.materialId,
+      materialId: targetMat.id,
       qty: addedQty,
       unitCost:
         input.unitCost !== undefined && input.unitCost >= 0
           ? Number(input.unitCost)
-          : mat.price,
+          : targetMat.price,
       note: input.note?.trim() || 'Direct Factory Purchase',
       status: immediate ? 'Received' : 'Ordered',
       createdAt: todayISO(),
     };
     setState((prev) => ({
       ...prev,
-      stock: immediate
+      stock: createdStockItem
+        ? [createdStockItem, ...prev.stock]
+        : immediate
         ? prev.stock.map((s) =>
-            s.id === input.materialId ? { ...s, qty: s.qty + addedQty } : s
+            s.id === targetMat!.id ? { ...s, qty: s.qty + addedQty } : s
           )
         : prev.stock,
       purchases: [newPo, ...prev.purchases],
     }));
     notify(
       immediate
-        ? `${poNo} recorded! +${addedQty} ${mat.name} added to Stock.`
-        : `Scheduled restock ${poNo} for ${addedQty} × ${mat.name}.`
+        ? `${poNo} recorded! +${addedQty} ${targetMat.name} added to Stock.`
+        : `Scheduled restock ${poNo} for ${addedQty} × ${targetMat.name}.`
     );
   };
 
@@ -584,6 +674,26 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     notify(`Customer "${cust.name}" added.`);
   };
 
+  const updateCustomer = (
+    customerId: string,
+    updates: { name: string; city: string; phone: string }
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      customers: prev.customers.map((c) =>
+        c.id === customerId
+          ? {
+              ...c,
+              name: updates.name.trim() || c.name,
+              city: updates.city.trim() || c.city,
+              phone: updates.phone.trim() || c.phone,
+            }
+          : c
+      ),
+    }));
+    notify(`Updated "${updates.name.trim() || 'customer'}".`, 'success');
+  };
+
   const deleteCustomer = (customerId: string) => {
     const target = state.customers.find((c) => c.id === customerId);
     setState((prev) => ({
@@ -591,6 +701,107 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       customers: prev.customers.filter((c) => c.id !== customerId),
     }));
     notify(`Removed customer "${target?.name ?? ''}".`, 'info');
+  };
+
+  const setActiveStaffName = (name?: string) => {
+    setState((prev) => ({ ...prev, activeStaffName: name }));
+  };
+
+  const addStaffMember = (input: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    desk: string;
+  }) => {
+    const member: StaffMember = {
+      id: `stf-${Date.now()}`,
+      name: input.name.trim(),
+      email: input.email.trim().toLowerCase(),
+      phone: input.phone.trim() || '+91 98000 00000',
+      password: input.password || 'woodberry@2026',
+      desk: input.desk.trim() || 'Order Desk',
+      active: true,
+      createdAt: todayISO(),
+    };
+    setState((prev) => ({
+      ...prev,
+      staffMembers: [member, ...(prev.staffMembers ?? [])],
+    }));
+    notify(`Staff account "${member.name}" created.`, 'success');
+  };
+
+  const updateStaffMember = (
+    staffId: string,
+    updates: {
+      name: string;
+      email: string;
+      phone: string;
+      password: string;
+      desk: string;
+    }
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      staffMembers: (prev.staffMembers ?? []).map((m) =>
+        m.id === staffId
+          ? {
+              ...m,
+              name: updates.name.trim() || m.name,
+              email: updates.email.trim().toLowerCase() || m.email,
+              phone: updates.phone.trim() || m.phone,
+              password: updates.password || m.password,
+              desk: updates.desk.trim() || m.desk,
+            }
+          : m
+      ),
+    }));
+    notify(`Updated staff account "${updates.name.trim() || 'member'}".`, 'success');
+  };
+
+  const toggleStaffActive = (staffId: string) => {
+    const target = (state.staffMembers ?? []).find((m) => m.id === staffId);
+    setState((prev) => ({
+      ...prev,
+      staffMembers: (prev.staffMembers ?? []).map((m) =>
+        m.id === staffId ? { ...m, active: !m.active } : m
+      ),
+    }));
+    if (target) {
+      notify(
+        `${target.name} is now ${target.active ? 'Paused' : 'Active'}.`,
+        'info'
+      );
+    }
+  };
+
+  const deleteStaffMember = (staffId: string) => {
+    const target = (state.staffMembers ?? []).find((m) => m.id === staffId);
+    setState((prev) => ({
+      ...prev,
+      staffMembers: (prev.staffMembers ?? []).filter((m) => m.id !== staffId),
+    }));
+    notify(`Removed staff account "${target?.name ?? ''}".`, 'info');
+  };
+
+  const updateAdminAccount = (updates: {
+    name: string;
+    email: string;
+    password: string;
+  }) => {
+    setState((prev) => ({
+      ...prev,
+      adminAccount: {
+        name: updates.name.trim() || prev.adminAccount?.name || 'Admin',
+        email:
+          updates.email.trim().toLowerCase() ||
+          prev.adminAccount?.email ||
+          'admin@woodberrydesigns.in',
+        password:
+          updates.password || prev.adminAccount?.password || 'woodberry@2026',
+      },
+    }));
+    notify('Master Admin account updated.', 'success');
   };
 
   return (
@@ -605,6 +816,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resetDemo,
         addStockItem,
         changeStockQty,
+        updateStockItem,
         deleteStockItem,
         createOrder,
         createStaffOrder,
@@ -616,7 +828,14 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         receivePurchase,
         deletePurchase,
         addCustomer,
+        updateCustomer,
         deleteCustomer,
+        setActiveStaffName,
+        addStaffMember,
+        updateStaffMember,
+        toggleStaffActive,
+        deleteStaffMember,
+        updateAdminAccount,
       }}
     >
       {children}

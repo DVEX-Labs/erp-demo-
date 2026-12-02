@@ -9,9 +9,10 @@ export interface ProductSalePoint {
   revenue: number;
 }
 
-export const ProductSalesBarChart: React.FC<{ data: ProductSalePoint[] }> = ({
-  data,
-}) => {
+export const ProductSalesBarChart: React.FC<{
+  data: ProductSalePoint[];
+  tall?: boolean;
+}> = ({ data, tall = false }) => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const maxRev = Math.max(1, ...data.map((d) => d.revenue));
   const maxUnits = Math.max(1, ...data.map((d) => d.unitsSold));
@@ -38,8 +39,17 @@ export const ProductSalesBarChart: React.FC<{ data: ProductSalePoint[] }> = ({
       </div>
 
       {/* Vertical Bar Chart */}
-      <div className="relative rounded-xl border border-slate-100 bg-slate-50/70 px-3 pt-6 pb-3">
-        <div className="flex h-48 items-end justify-around gap-2 sm:gap-3">
+      <div className="relative rounded-2xl border border-slate-100 bg-slate-50/60 px-4 pt-7 pb-3.5">
+        <div className="pointer-events-none absolute inset-x-4 top-8 bottom-12 flex flex-col justify-between">
+          <div className="border-b border-dashed border-slate-200/80" />
+          <div className="border-b border-dashed border-slate-200/80" />
+          <div className="border-b border-slate-200/90" />
+        </div>
+        <div
+          className={`relative flex items-end justify-around gap-2 sm:gap-3 ${
+            tall ? 'h-64' : 'h-48'
+          }`}
+        >
           {data.map((item, idx) => {
             const isTop = idx === 0 && item.unitsSold > 0;
             const isLow =
@@ -52,10 +62,10 @@ export const ProductSalesBarChart: React.FC<{ data: ProductSalePoint[] }> = ({
                 : 6;
 
             const barColor = isTop
-              ? 'bg-emerald-500 hover:bg-emerald-600'
+              ? 'bg-gradient-to-t from-emerald-600 to-emerald-400 hover:from-emerald-700 hover:to-emerald-500 shadow-xs'
               : isLow
-              ? 'bg-rose-500 hover:bg-rose-600'
-              : 'bg-amber-500 hover:bg-amber-600';
+              ? 'bg-gradient-to-t from-rose-600 to-rose-400 hover:from-rose-700 hover:to-rose-500 shadow-xs'
+              : 'bg-gradient-to-t from-amber-500 to-amber-400 hover:from-amber-600 hover:to-amber-500 shadow-xs';
 
             const hovered = hoveredId === item.id;
 
@@ -74,7 +84,7 @@ export const ProductSalesBarChart: React.FC<{ data: ProductSalePoint[] }> = ({
                 )}
 
                 {/* Value label above bar */}
-                <div className="mb-1 text-[10px] font-semibold text-slate-700 whitespace-nowrap">
+                <div className="mb-1 whitespace-nowrap text-[10px] font-semibold text-slate-700 tabular-nums">
                   {item.revenue > 0 ? formatINRCompact(item.revenue) : '₹0'}
                 </div>
 
@@ -117,9 +127,9 @@ export const StockDonutChart: React.FC<{
   const finishedArc = total > 0 ? (finishedValue / total) * circumference : circumference / 2;
 
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-around">
+    <div className="flex flex-col items-center gap-5 sm:flex-row sm:justify-around">
       <div className="relative flex h-36 w-36 shrink-0 items-center justify-center">
-        <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
+        <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90 drop-shadow-xs">
           {/* Background Raw Materials ring */}
           <circle
             cx="70"
@@ -127,7 +137,7 @@ export const StockDonutChart: React.FC<{
             r={radius}
             fill="none"
             stroke="#f59e0b"
-            strokeWidth="18"
+            strokeWidth="15"
           />
           {/* Finished Products arc */}
           <circle
@@ -136,39 +146,41 @@ export const StockDonutChart: React.FC<{
             r={radius}
             fill="none"
             stroke="#10b981"
-            strokeWidth="18"
+            strokeWidth="15"
             strokeDasharray={`${finishedArc} ${circumference}`}
             strokeLinecap="butt"
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-[10px] font-medium text-slate-400">Total Stock</span>
-          <span className="text-sm font-bold text-slate-900">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            Total
+          </span>
+          <span className="text-sm font-bold text-slate-900 tabular-nums">
             {formatINRCompact(total)}
           </span>
         </div>
       </div>
 
       <div className="w-full space-y-2.5 text-xs">
-        <div className="flex items-center justify-between rounded-lg border border-emerald-100 bg-emerald-50/60 px-3 py-2">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            <span className="font-medium text-slate-800">Finished Products</span>
+        <div className="flex items-center justify-between rounded-xl border border-emerald-200/70 bg-emerald-50/50 px-3.5 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200" />
+            <span className="font-semibold text-slate-800">Finished Products</span>
           </div>
           <div className="text-right">
-            <div className="font-bold text-slate-900">{formatINR(finishedValue)}</div>
-            <div className="text-[10px] text-slate-500">{finishedPct}% of stock</div>
+            <div className="font-bold text-slate-900 tabular-nums">{formatINR(finishedValue)}</div>
+            <div className="text-[10px] font-medium text-emerald-700">{finishedPct}% of stock</div>
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-lg border border-amber-100 bg-amber-50/60 px-3 py-2">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-            <span className="font-medium text-slate-800">Raw Materials</span>
+        <div className="flex items-center justify-between rounded-xl border border-amber-200/70 bg-amber-50/50 px-3.5 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-amber-200" />
+            <span className="font-semibold text-slate-800">Raw Materials</span>
           </div>
           <div className="text-right">
-            <div className="font-bold text-slate-900">{formatINR(rawValue)}</div>
-            <div className="text-[10px] text-slate-500">{rawPct}% of stock</div>
+            <div className="font-bold text-slate-900 tabular-nums">{formatINR(rawValue)}</div>
+            <div className="text-[10px] font-medium text-amber-700">{rawPct}% of stock</div>
           </div>
         </div>
       </div>
@@ -243,10 +255,10 @@ export const SalesVsPurchasesTrendChart: React.FC<{
         )}
       </div>
 
-      <div className="w-full overflow-x-auto">
+      <div className="w-full overflow-x-auto rounded-2xl border border-slate-100 bg-slate-50/60 px-3 pt-4 pb-2">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-48 w-full min-w-[340px]"
+          className="h-52 w-full min-w-[320px]"
         >
           <defs>
             <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">

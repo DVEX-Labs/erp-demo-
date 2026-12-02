@@ -1,11 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileText, Minus, PackagePlus, Plus, Trash2, Truck } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  FileText,
+  IndianRupee,
+  Minus,
+  PackageCheck,
+  PackagePlus,
+  Plus,
+  Search,
+  Trash2,
+  Truck,
+} from 'lucide-react';
 import { InvoiceModal } from '../components/InvoiceModal';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import { useErpStore } from '../store/useErpStore';
 import { CustomerOrder, OrderStatus } from '../types/erp';
-import { formatDateShort, formatINR } from '../utils/format';
+import { formatDateShort, formatINR, formatINRCompact } from '../utils/format';
 
 interface OrdersPageProps {
   openModalSignal?: number;
@@ -32,6 +44,7 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ openModalSignal = 0 }) =
   const [qty, setQty] = useState(2);
 
   const [filter, setFilter] = useState<'All' | OrderStatus>('All');
+  const [search, setSearch] = useState('');
   const [invoiceOrder, setInvoiceOrder] = useState<CustomerOrder | null>(null);
 
   useEffect(() => {
@@ -68,16 +81,37 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ openModalSignal = 0 }) =
     setAddOpen(false);
   };
 
-  const visibleOrders = state.orders.filter(
-    (o) => filter === 'All' || o.status === filter
-  );
+  const totalOrderValue = state.orders.reduce((s, o) => s + o.qty * o.unitPrice, 0);
+  const pendingCount = state.orders.filter(
+    (o) => o.status === 'Pending' || o.status === 'Confirmed'
+  ).length;
+  const readyCount = state.orders.filter((o) => o.status === 'Ready to Ship').length;
+  const shippedCount = state.orders.filter((o) => o.status === 'Shipped').length;
+
+  const visibleOrders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return state.orders.filter((o) => {
+      if (filter !== 'All' && o.status !== filter) return false;
+      if (!q) return true;
+      const cust = state.customers.find((c) => c.id === o.customerId);
+      const prod = state.stock.find((s) => s.id === o.productId);
+      return (
+        o.orderNo.toLowerCase().includes(q) ||
+        (cust?.name.toLowerCase().includes(q) ?? false) ||
+        (cust?.city.toLowerCase().includes(q) ?? false) ||
+        (prod?.name.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [state.orders, state.customers, state.stock, filter, search]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Customer Orders</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Customer Orders
+          </h1>
+          <p className="mt-1 text-xs text-slate-500">
             Creating or updating an order automatically deducts available Finished Stock.
           </p>
         </div>
@@ -85,53 +119,153 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ openModalSignal = 0 }) =
         <button
           type="button"
           onClick={() => setAddOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-amber-700"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800"
         >
           <Plus className="h-3.5 w-3.5" />
           New Order
         </button>
       </div>
 
-      {/* Status Filter */}
-      <div className="flex flex-wrap gap-1.5">
-        {(['All', 'Pending', 'Confirmed', 'Ready to Ship', 'Shipped'] as const).map(
-          (st) => {
-            const count =
-              st === 'All'
-                ? state.orders.length
-                : state.orders.filter((o) => o.status === st).length;
-            return (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setFilter(st)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  filter === st
-                    ? 'bg-slate-900 text-white'
-                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                {st} ({count})
-              </button>
-            );
-          }
-        )}
+      {/* 4 Summary KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => setFilter('All')}
+          className="group rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Total Order Value
+            </span>
+            <span className="rounded-xl bg-emerald-50 p-2.5 text-emerald-600 ring-1 ring-emerald-100">
+              <IndianRupee className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-3 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+            {formatINRCompact(totalOrderValue)}
+          </div>
+          <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
+            {state.orders.length} total {state.orders.length === 1 ? 'order' : 'orders'}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilter(filter === 'Pending' ? 'All' : 'Pending')}
+          className="group rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Pending / Confirming
+            </span>
+            <span className="rounded-xl bg-amber-50 p-2.5 text-amber-600 ring-1 ring-amber-100">
+              <Clock className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-3 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+            {pendingCount}
+          </div>
+          <div className="mt-1.5 text-xs text-slate-500">
+            Awaiting confirmation or packing
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilter(filter === 'Ready to Ship' ? 'All' : 'Ready to Ship')}
+          className="group rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Ready to Ship
+            </span>
+            <span className="rounded-xl bg-sky-50 p-2.5 text-sky-600 ring-1 ring-sky-100">
+              <PackageCheck className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-3 text-2xl font-bold tracking-tight text-sky-700 tabular-nums">
+            {readyCount}
+          </div>
+          <div className="mt-1.5 text-xs text-slate-500">
+            Packed and ready for dispatch
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilter(filter === 'Shipped' ? 'All' : 'Shipped')}
+          className="group rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Shipped
+            </span>
+            <span className="rounded-xl bg-emerald-50 p-2.5 text-emerald-600 ring-1 ring-emerald-100">
+              <CheckCircle2 className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-3 text-2xl font-bold tracking-tight text-emerald-700 tabular-nums">
+            {shippedCount}
+          </div>
+          <div className="mt-1.5 text-xs text-slate-500">
+            Dispatched to customers
+          </div>
+        </button>
+      </div>
+
+      {/* Segmented Status Filter + Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-100/90 p-1">
+          {(['All', 'Pending', 'Confirmed', 'Ready to Ship', 'Shipped'] as const).map(
+            (st) => {
+              const count =
+                st === 'All'
+                  ? state.orders.length
+                  : state.orders.filter((o) => o.status === st).length;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setFilter(st)}
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                    filter === st
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  {st} ({count})
+                </button>
+              );
+            }
+          )}
+        </div>
+
+        <div className="relative min-w-[220px]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search order, customer, product..."
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pl-8 pr-3 text-xs text-slate-900 outline-none transition focus:border-slate-400 focus:bg-white"
+          />
+        </div>
       </div>
 
       {/* Orders Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500">
+            <thead className="border-b border-slate-100 bg-slate-50/80 text-slate-500">
               <tr>
-                <th className="px-4 py-3 font-medium">Order</th>
-                <th className="px-4 py-3 font-medium">Customer</th>
-                <th className="px-4 py-3 font-medium">Product</th>
-                <th className="px-4 py-3 text-center font-medium">Qty</th>
-                <th className="px-4 py-3 text-right font-medium">Amount (₹)</th>
-                <th className="px-4 py-3 font-medium">Stock Status</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 text-right font-medium">Actions</th>
+                <th className="px-4 py-3.5 font-semibold">Order</th>
+                <th className="px-4 py-3.5 font-semibold">Customer</th>
+                <th className="px-4 py-3.5 font-semibold">Product</th>
+                <th className="px-4 py-3.5 text-center font-semibold">Qty</th>
+                <th className="px-4 py-3.5 text-right font-semibold">Amount (₹)</th>
+                <th className="px-4 py-3.5 font-semibold">Stock Status</th>
+                <th className="px-4 py-3.5 font-semibold">Status</th>
+                <th className="px-4 py-3.5 text-right font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -139,66 +273,69 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ openModalSignal = 0 }) =
                 const cust = state.customers.find((c) => c.id === ord.customerId);
                 const prod = state.stock.find((s) => s.id === ord.productId);
                 const inStock = prod?.qty ?? 0;
-                const stillNeeded = Math.max(0, ord.qty - ord.deductedQty);
+                const deducted = Number(ord.deductedQty) || 0;
+                const stillNeeded = Math.max(0, ord.qty - deducted);
                 const shortBy = Math.max(0, stillNeeded - inStock);
                 const isShipped = ord.status === 'Shipped';
 
                 return (
-                  <tr key={ord.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
+                  <tr key={ord.id} className="transition hover:bg-slate-50/80">
+                    <td className="px-4 py-3.5">
                       <div className="font-mono font-bold text-slate-900">{ord.orderNo}</div>
                       <div className="text-[11px] text-slate-400">
                         {formatDateShort(ord.createdAt)}
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5">
                       <div className="font-semibold text-slate-900">{cust?.name}</div>
                       <div className="text-[11px] text-slate-400">{cust?.city}</div>
                     </td>
-                    <td className="px-4 py-3 font-medium text-slate-900">
+                    <td className="px-4 py-3.5 font-medium text-slate-900">
                       {prod?.name}
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-4 py-3.5 text-center">
                       {!isShipped ? (
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => updateOrderQty(ord.id, ord.qty - 1)}
                             disabled={ord.qty <= 1}
-                            className="rounded border border-slate-300 bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                            className="rounded-lg border border-slate-200 bg-white p-1 text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
                             title="Decrease qty"
                           >
                             <Minus className="h-3 w-3" />
                           </button>
-                          <span className="min-w-[20px] font-mono font-bold text-slate-900">
+                          <span className="min-w-[22px] font-mono font-bold text-slate-900 tabular-nums">
                             {ord.qty}
                           </span>
                           <button
                             type="button"
                             onClick={() => updateOrderQty(ord.id, ord.qty + 1)}
-                            className="rounded border border-slate-300 bg-white p-1 text-slate-600 hover:bg-slate-100"
+                            className="rounded-lg border border-slate-200 bg-white p-1 text-slate-600 transition hover:bg-slate-100"
                             title="Increase qty"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
                         </div>
                       ) : (
-                        <span className="font-mono font-bold text-slate-900">{ord.qty}</span>
+                        <span className="font-mono font-bold text-slate-900 tabular-nums">
+                          {ord.qty}
+                        </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right font-bold text-slate-900">
+                    <td className="px-4 py-3.5 text-right font-bold text-slate-900 tabular-nums">
                       {formatINR(ord.qty * ord.unitPrice)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5">
                       {isShipped ? (
                         <span className="font-medium text-emerald-700">Dispatched</span>
                       ) : stillNeeded === 0 ? (
                         <span className="font-medium text-emerald-700">
-                          Deducted ({ord.deductedQty}/{ord.qty})
+                          Deducted ({deducted}/{ord.qty})
                         </span>
                       ) : shortBy > 0 ? (
                         <span className="font-semibold text-rose-700">
-                          Short {shortBy} ({ord.deductedQty} deducted)
+                          Short {shortBy} ({deducted} deducted)
                         </span>
                       ) : (
                         <span className="font-medium text-emerald-700">
@@ -206,38 +343,47 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ openModalSignal = 0 }) =
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5">
                       <StatusBadge label={ord.status} />
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         {!isShipped && shortBy > 0 && (
                           <button
                             type="button"
                             onClick={() => quickReorder(ord.productId, shortBy)}
-                            className="inline-flex items-center gap-1 rounded-md bg-violet-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-violet-700"
+                            className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-violet-700"
                           >
                             <PackagePlus className="h-3 w-3" />
                             Restock (+{shortBy})
                           </button>
                         )}
 
-                        {(ord.status === 'Pending' || ord.status === 'Confirmed') &&
-                          shortBy === 0 && (
-                            <button
-                              type="button"
-                              onClick={() => setOrderStatus(ord.id, 'Ready to Ship')}
-                              className="rounded-md bg-sky-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-sky-700"
-                            >
-                              Ready to Ship
-                            </button>
-                          )}
+                        {ord.status === 'Pending' && (
+                          <button
+                            type="button"
+                            onClick={() => setOrderStatus(ord.id, 'Confirmed')}
+                            className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-indigo-700"
+                          >
+                            Confirm
+                          </button>
+                        )}
+
+                        {ord.status === 'Confirmed' && shortBy === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setOrderStatus(ord.id, 'Ready to Ship')}
+                            className="rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-sky-700"
+                          >
+                            Mark Ready
+                          </button>
+                        )}
 
                         {ord.status === 'Ready to Ship' && (
                           <button
                             type="button"
                             onClick={() => setOrderStatus(ord.id, 'Shipped')}
-                            className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-emerald-700"
                           >
                             <Truck className="h-3 w-3" />
                             Ship Now
@@ -247,7 +393,7 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ openModalSignal = 0 }) =
                         <button
                           type="button"
                           onClick={() => setInvoiceOrder(ord)}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50"
                         >
                           <FileText className="h-3 w-3" />
                           Bill
@@ -257,7 +403,7 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ openModalSignal = 0 }) =
                           <button
                             type="button"
                             onClick={() => deleteOrder(ord.id)}
-                            className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                             title="Delete order & restore stock"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
