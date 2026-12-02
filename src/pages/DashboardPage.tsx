@@ -7,17 +7,14 @@ import {
   Plus,
   ShoppingCart,
 } from 'lucide-react';
-import {
-  ProductSalesBarChart,
-  SalesVsPurchasesTrendChart,
-} from '../components/AnalyticsCharts';
+import { ProductSalesBarChart } from '../components/AnalyticsCharts';
 import {
   DateFilterBar,
   DateFilterKey,
   matchesDateFilter,
 } from '../components/DateFilterBar';
 import { useErpStore } from '../store/useErpStore';
-import { formatINR, formatINRCompact } from '../utils/format';
+import { formatINRCompact } from '../utils/format';
 
 interface DashboardPageProps {
   onNavigate: (tab: string, openAdd?: boolean) => void;
@@ -73,17 +70,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       };
     })
     .sort((a, b) => b.revenue - a.revenue || b.unitsSold - a.unitsSold);
-
-  const topCustomers = state.customers
-    .map((c) => {
-      const custOrders = filteredOrders.filter((o) => o.customerId === c.id);
-      return {
-        ...c,
-        orderCount: custOrders.length,
-        spend: custOrders.reduce((s, o) => s + o.qty * o.unitPrice, 0),
-      };
-    })
-    .sort((a, b) => b.spend - a.spend);
 
   const pipeline = [
     { label: 'Pending', bar: 'bg-amber-500', ring: 'border-amber-200/70 bg-amber-50/40', text: 'text-amber-700' },
@@ -310,65 +296,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <strong className="font-bold text-slate-900 tabular-nums">
               {filteredOrders.length} orders ({openOrders.length} open)
             </strong>
-          </div>
-        </div>
-      </div>
-
-      {/* CHARTS ROW 2 */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-7">
-          <div className="mb-4 border-b border-slate-100 pb-4">
-            <h2 className="text-sm font-bold tracking-tight text-slate-900">
-              Sales vs. Purchases Trend (₹)
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Revenue vs. stock purchase spend — &ldquo;Now (Live)&rdquo; updates automatically
-            </p>
-          </div>
-          <SalesVsPurchasesTrendChart
-            liveSales={totalSalesRevenue}
-            livePurchases={totalPurchaseSpend}
-          />
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div>
-              <h2 className="text-sm font-bold tracking-tight text-slate-900">
-                Top Customers
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">Highest lifetime spend (₹)</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('customers')}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-            >
-              View All <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <div className="mt-4 space-y-2.5">
-            {topCustomers.slice(0, 4).map((c, idx) => (
-              <div
-                key={c.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 text-xs transition hover:border-slate-200 hover:bg-white"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[11px] font-bold text-white">
-                    {idx + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="truncate font-semibold text-slate-900">{c.name}</div>
-                    <div className="text-[11px] text-slate-500">
-                      {c.city} · {c.orderCount} {c.orderCount === 1 ? 'order' : 'orders'}
-                    </div>
-                  </div>
-                </div>
-                <div className="shrink-0 font-bold text-slate-900 tabular-nums">
-                  {formatINR(c.spend)}
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       </div>

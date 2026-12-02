@@ -138,33 +138,6 @@ export const RoleLauncher: React.FC<RoleLauncherProps> = ({
             })}
           </div>
 
-          {/* Staff Quick-Pick Pills (when Staff selected & accounts exist) */}
-          {selectedRole === 'staff' && activeStaff.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-medium text-slate-400">
-                Staff:
-              </span>
-              {activeStaff.slice(0, 4).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    setEmail(m.email);
-                    setPassword(m.password);
-                    setAuthError('');
-                  }}
-                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
-                    email.toLowerCase() === m.email.toLowerCase()
-                      ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {m.name}
-                </button>
-              ))}
-            </div>
-          )}
-
           {/* Auth Form */}
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div>
